@@ -1,6 +1,5 @@
 import type { CesiumBridge } from '@/render/CesiumBridge';
 import { RegionLockBoundaryRenderer } from './boundaryRenderer';
-import { RegionLockCenterMarker } from './centerMarker';
 import { flyToRegionLock } from './cameraController';
 import { resolveRegionFromOSINT } from './resolveFromOSINT';
 import type { ActiveRegionLock, RegionLockDefinition } from './types';
@@ -11,7 +10,6 @@ import type { ActiveRegionLock, RegionLockDefinition } from './types';
 export class RegionLockEngine {
   private active: ActiveRegionLock | null = null;
   private readonly boundary = new RegionLockBoundaryRenderer();
-  private readonly centerMarker = new RegionLockCenterMarker();
 
   getActive(): ActiveRegionLock | null {
     return this.active;
@@ -49,14 +47,12 @@ export class RegionLockEngine {
 
     flyToRegionLock(viewer, lock.region);
     this.boundary.draw(viewer, lock.region);
-    this.centerMarker.draw(viewer, lock.region);
   }
 
   clearFromGlobe(bridge: CesiumBridge): void {
     const viewer = bridge.getViewer();
     if (viewer) {
       this.boundary.clear(viewer);
-      this.centerMarker.clear(viewer);
     }
     this.clear();
   }

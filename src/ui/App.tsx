@@ -2,7 +2,7 @@ import { QueryBar } from './QueryBar';
 import { TwinViewport } from './TwinViewport';
 import { Timeline4D } from './Timeline4D';
 import { IntensityLegend } from './IntensityLegend';
-import { RegionLockStatus } from '@/engines/regionLock';
+import { InfoLayerPanel } from '@/engines/infoLayer';
 import { useHyperStore } from '@/store/hyperStore';
 
 function PipelineStatus() {
@@ -72,7 +72,7 @@ export default function App() {
         <aside className="pointer-events-none absolute left-4 top-4 z-10 flex flex-col gap-3">
           {regionLock && (
             <div className="pointer-events-auto w-52">
-              <RegionLockStatus lock={regionLock} />
+              <InfoLayerPanel lock={regionLock} />
             </div>
           )}
           <div className="pointer-events-auto w-52">

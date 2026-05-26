@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { CesiumBridge } from '@/render/CesiumBridge';
+import { infoLayerEngine } from '@/engines/infoLayer';
 import { regionLockEngine } from '@/engines/regionLock';
 import { getHyperEngine, useHyperStore } from '@/store/hyperStore';
 
@@ -54,11 +55,17 @@ export function TwinViewport() {
   }, [setLod]);
 
   useEffect(() => {
-    if (!regionLock) return;
     const el = containerRef.current;
     if (!el) return;
+
+    if (!regionLock) {
+      infoLayerEngine.clearFromGlobe(bridge);
+      return;
+    }
+
     void bridge.init(el).then(() => {
       regionLockEngine.applyToGlobe(bridge);
+      infoLayerEngine.applyToGlobe(bridge, regionLock);
     });
   }, [regionLock]);
 
