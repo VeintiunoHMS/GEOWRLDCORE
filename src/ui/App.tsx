@@ -51,6 +51,7 @@ function PipelineStatus() {
 export default function App() {
   const scene = useHyperStore((s) => s.scene);
   const regionLock = useHyperStore((s) => s.regionLock);
+  const activeTwinObjectId = useHyperStore((s) => s.activeTwinObjectId);
 
   return (
     <div className="flex h-full flex-col">
@@ -72,7 +73,7 @@ export default function App() {
         <aside className="pointer-events-none absolute left-4 top-4 z-10 flex flex-col gap-3">
           {regionLock && (
             <div className="pointer-events-auto w-52">
-              <InfoLayerPanel lock={regionLock} />
+              <InfoLayerPanel lock={regionLock} activeTwinObjectId={activeTwinObjectId} />
             </div>
           )}
           <div className="pointer-events-auto w-52">

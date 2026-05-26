@@ -1,13 +1,16 @@
 import { buildInfoDisplay } from './buildInfoDisplay';
+import { twinState } from '@/engines/hyperxTwinGenerator';
 import type { ActiveRegionLock } from '@/engines/regionLock/types';
 
 interface Props {
   lock: ActiveRegionLock;
+  activeTwinObjectId?: string | null;
 }
 
 /** Left-side info overlay — location identity + LOCKED status (Engine 01). */
-export function InfoLayerPanel({ lock }: Props) {
+export function InfoLayerPanel({ lock, activeTwinObjectId }: Props) {
   const d = buildInfoDisplay(lock);
+  const activeTwin = twinState.getActiveObject() ?? twinState.getLayer()?.objects.find((o) => o.id === activeTwinObjectId);
 
   return (
     <div className="w-56 rounded border border-hyper-border/80 bg-hyper-panel/95 px-4 py-3 backdrop-blur-md shadow-glow-sm">
@@ -41,6 +44,12 @@ export function InfoLayerPanel({ lock }: Props) {
           <span className="text-white/35">Locked · </span>
           {d.lockedAtLabel}
         </p>
+        {activeTwin && (
+          <p className="mt-2 border-t border-hyper-border/30 pt-2 text-hyper-cyan">
+            <span className="text-white/35">Twin point · </span>
+            {activeTwin.label} ({activeTwin.type})
+          </p>
+        )}
       </div>
     </div>
   );

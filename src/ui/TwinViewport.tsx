@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { CesiumBridge } from '@/render/CesiumBridge';
 import { infoLayerEngine } from '@/engines/infoLayer';
+import { twinRenderer } from '@/engines/hyperxTwinGenerator';
 import { regionLockEngine } from '@/engines/regionLock';
 import { getHyperEngine, useHyperStore } from '@/store/hyperStore';
 
@@ -14,9 +15,13 @@ export function TwinViewport() {
   const containerRef = useRef<HTMLDivElement>(null);
   const scene = useHyperStore((s) => s.scene);
   const regionLock = useHyperStore((s) => s.regionLock);
+  const hyperxTwin = useHyperStore((s) => s.hyperxTwin);
+  const activeTwinObjectId = useHyperStore((s) => s.activeTwinObjectId);
+  const setActiveTwinObject = useHyperStore((s) => s.setActiveTwinObject);
   const lodLevel = useHyperStore((s) => s.lodLevel);
   const setLod = useHyperStore((s) => s.setLod);
   const temporalIndex = useHyperStore((s) => s.temporalIndex);
+  const clickCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -26,8 +31,11 @@ export function TwinViewport() {
     let ro: ResizeObserver | undefined;
     let cancelled = false;
 
-    void bridge.init(el).then(() => {
+    void bridge.init(el).then((viewer) => {
       if (cancelled) return;
+      clickCleanupRef.current = twinRenderer.setupClickHandler(viewer, (id) => {
+        setActiveTwinObject(id);
+      });
       removeCam = bridge.trackCamera((alt, lat, lon) => {
         const decision = getHyperEngine().updateLOD({
           altitudeM: alt,
@@ -49,10 +57,12 @@ export function TwinViewport() {
 
     return () => {
       cancelled = true;
+      clickCleanupRef.current?.();
+      clickCleanupRef.current = null;
       removeCam?.();
       ro?.disconnect();
     };
-  }, [setLod]);
+  }, [setLod, setActiveTwinObject]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -60,14 +70,22 @@ export function TwinViewport() {
 
     if (!regionLock) {
       infoLayerEngine.clearFromGlobe(bridge);
+      void bridge.init(el).then((viewer) => {
+        twinRenderer.clear(viewer);
+      });
       return;
     }
 
-    void bridge.init(el).then(() => {
+    void bridge.init(el).then((viewer) => {
       regionLockEngine.applyToGlobe(bridge);
       infoLayerEngine.applyToGlobe(bridge, regionLock);
+      if (hyperxTwin) {
+        twinRenderer.render(viewer, hyperxTwin, activeTwinObjectId);
+      } else {
+        twinRenderer.clear(viewer);
+      }
     });
-  }, [regionLock]);
+  }, [regionLock, hyperxTwin, activeTwinObjectId]);
 
   useEffect(() => {
     if (!scene) return;

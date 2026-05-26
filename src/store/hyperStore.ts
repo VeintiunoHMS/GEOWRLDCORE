@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 import { HyperEngine } from '@/core/HyperEngine';
+import {
+  generateTwinForLock,
+  twinState,
+  type HyperxTwinLayer,
+} from '@/engines/hyperxTwinGenerator';
 import { regionLockEngine, type ActiveRegionLock } from '@/engines/regionLock';
 import type {
   LODDecision,
@@ -17,12 +22,16 @@ interface HyperState {
   pipeline: OSINTPipelineStep[];
   scene: TwinSceneDescription | null;
   regionLock: ActiveRegionLock | null;
+  hyperxTwin: HyperxTwinLayer | null;
+  twinError: string | null;
+  activeTwinObjectId: string | null;
   lodLevel: LODLevel;
   temporalIndex: number;
   imageryLabel: string;
   setQuery: (q: string) => void;
   submitQuery: () => Promise<void>;
   setRegionLock: (lock: ActiveRegionLock | null) => void;
+  setActiveTwinObject: (id: string | null) => void;
   setTemporalIndex: (i: number) => void;
   setLod: (d: LODDecision) => void;
 }
@@ -49,6 +58,9 @@ export const useHyperStore = create<HyperState>((set, get) => ({
   pipeline: [],
   scene: null,
   regionLock: null,
+  hyperxTwin: null,
+  twinError: null,
+  activeTwinObjectId: null,
   lodLevel: 'globe',
   temporalIndex: 0,
   imageryLabel: '—',
@@ -56,6 +68,11 @@ export const useHyperStore = create<HyperState>((set, get) => ({
   setQuery: (q) => set({ query: q }),
 
   setRegionLock: (lock) => set({ regionLock: lock }),
+
+  setActiveTwinObject: (id) => {
+    twinState.setActiveObjectId(id);
+    set({ activeTwinObjectId: id });
+  },
 
   submitQuery: async () => {
     const q = get().query.trim();
@@ -76,8 +93,14 @@ export const useHyperStore = create<HyperState>((set, get) => ({
         });
         return;
       }
+      const twinResult = generateTwinForLock(lock);
+      twinState.setLayer(twinResult.layer);
+
       set({
         regionLock: lock,
+        hyperxTwin: twinResult.layer,
+        twinError: twinResult.error,
+        activeTwinObjectId: null,
         loading: false,
         error: null,
         pipeline: [
@@ -86,6 +109,14 @@ export const useHyperStore = create<HyperState>((set, get) => ({
             label: 'GEOCODER',
             status: 'ok',
             detail: lock.region.displayName,
+          },
+          {
+            id: 'elevation',
+            label: 'HYPERX TWIN',
+            status: twinResult.layer ? 'ok' : 'stub',
+            detail: twinResult.layer
+              ? `${twinResult.layer.objects.length} mapped points`
+              : twinResult.error ?? 'Not generated',
           },
         ],
       });

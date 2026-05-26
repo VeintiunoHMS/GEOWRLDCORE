@@ -16,6 +16,20 @@ const FALLBACK_REGIONS: Record<string, GeocodeResult> = {
     bounds: { west: 68.1, south: 22.75, east: 71.95, north: 24.75 },
     bboxSource: 'fallback',
   },
+  'juhu beach': {
+    name: 'Juhu Beach',
+    displayName: 'Juhu Beach, Mumbai, Maharashtra, India',
+    center: { lat: 19.0988, lon: 72.8267 },
+    bounds: { west: 72.805, south: 19.075, east: 72.848, north: 19.118 },
+    bboxSource: 'fallback',
+  },
+  juhu: {
+    name: 'Juhu Beach',
+    displayName: 'Juhu Beach, Mumbai, Maharashtra, India',
+    center: { lat: 19.0988, lon: 72.8267 },
+    bounds: { west: 72.805, south: 19.075, east: 72.848, north: 19.118 },
+    bboxSource: 'fallback',
+  },
 };
 
 function parseBbox(bbox: string[]): RegionBounds {
