@@ -1,15 +1,18 @@
 import { create } from 'zustand';
 import { HyperEngine } from '@/core/HyperEngine';
-import {
-  generateTwinForLock,
-  twinState,
-  type HyperxTwinLayer,
-} from '@/engines/hyperxTwinGenerator';
+import { geocodeToRegionLock } from '@/engines/regionLock/resolveFromOSINT';
 import { regionLockEngine, type ActiveRegionLock } from '@/engines/regionLock';
+import {
+  resolveLocations,
+  resolvedToGeocode,
+  shouldAutoLock,
+} from '@/sources/locationResolver';
 import type {
   LODDecision,
   LODLevel,
+  LocationResolveStatus,
   OSINTPipelineStep,
+  ResolvedLocation,
   TwinSceneDescription,
 } from '@/types';
 
@@ -22,18 +25,23 @@ interface HyperState {
   pipeline: OSINTPipelineStep[];
   scene: TwinSceneDescription | null;
   regionLock: ActiveRegionLock | null;
-  hyperxTwin: HyperxTwinLayer | null;
-  twinError: string | null;
-  activeTwinObjectId: string | null;
   lodLevel: LODLevel;
   temporalIndex: number;
   imageryLabel: string;
+  meshEnabled: boolean;
+  locationCandidates: ResolvedLocation[];
+  selectedCandidateIndex: number;
+  locationStatus: LocationResolveStatus;
+  resolvedLocation: ResolvedLocation | null;
   setQuery: (q: string) => void;
   submitQuery: () => Promise<void>;
+  selectLocationCandidate: (index: number) => void;
+  lockResolvedLocation: (location: ResolvedLocation) => void;
+  grabCurrentViewLock: (location: ResolvedLocation) => void;
   setRegionLock: (lock: ActiveRegionLock | null) => void;
-  setActiveTwinObject: (id: string | null) => void;
   setTemporalIndex: (i: number) => void;
   setLod: (d: LODDecision) => void;
+  setMeshEnabled: (enabled: boolean) => void;
 }
 
 engine.subscribe((e) => {
@@ -51,6 +59,29 @@ engine.subscribe((e) => {
   if (e.type === 'lod') setState({ lodLevel: e.decision.level });
 });
 
+function applyLock(
+  set: (p: Partial<HyperState>) => void,
+  lock: ActiveRegionLock,
+  resolved: ResolvedLocation,
+): void {
+  set({
+    regionLock: lock,
+    resolvedLocation: resolved,
+    locationStatus: 'resolved',
+    locationCandidates: [],
+    loading: false,
+    error: null,
+    pipeline: [
+      {
+        id: 'geocoder',
+        label: 'GEOCODER',
+        status: 'ok',
+        detail: lock.region.displayName,
+      },
+    ],
+  });
+}
+
 export const useHyperStore = create<HyperState>((set, get) => ({
   query: '',
   loading: false,
@@ -58,73 +89,101 @@ export const useHyperStore = create<HyperState>((set, get) => ({
   pipeline: [],
   scene: null,
   regionLock: null,
-  hyperxTwin: null,
-  twinError: null,
-  activeTwinObjectId: null,
   lodLevel: 'globe',
   temporalIndex: 0,
   imageryLabel: '—',
+  meshEnabled: true,
+  locationCandidates: [],
+  selectedCandidateIndex: 0,
+  locationStatus: 'idle',
+  resolvedLocation: null,
 
   setQuery: (q) => set({ query: q }),
 
   setRegionLock: (lock) => set({ regionLock: lock }),
 
-  setActiveTwinObject: (id) => {
-    twinState.setActiveObjectId(id);
-    set({ activeTwinObjectId: id });
+  setMeshEnabled: (enabled) => set({ meshEnabled: enabled }),
+
+  lockResolvedLocation: (location) => {
+    const region = geocodeToRegionLock(resolvedToGeocode(location));
+    const lock = regionLockEngine.lockFromDefinition(region);
+    applyLock(set, lock, location);
+  },
+
+  grabCurrentViewLock: (location) => {
+    get().lockResolvedLocation(location);
+  },
+
+  selectLocationCandidate: (index) => {
+    const candidates = get().locationCandidates;
+    const pick = candidates[index];
+    if (!pick) return;
+    set({ selectedCandidateIndex: index });
+    get().lockResolvedLocation(pick);
   },
 
   submitQuery: async () => {
     const q = get().query.trim();
     if (!q) return;
+
     set({
       loading: true,
       error: null,
+      locationStatus: 'idle',
+      locationCandidates: [],
+      resolvedLocation: null,
       pipeline: [{ id: 'geocoder', label: 'GEOCODER', status: 'running' }],
     });
 
     try {
-      const lock = await regionLockEngine.searchAndLock(q);
-      if (!lock) {
+      const candidates = await resolveLocations(q);
+
+      if (candidates.length === 0) {
         set({
           loading: false,
           error: 'No region found for that query',
-          pipeline: [{ id: 'geocoder', label: 'GEOCODER', status: 'error', detail: 'No results' }],
+          locationStatus: 'unresolved',
+          pipeline: [
+            { id: 'geocoder', label: 'GEOCODER', status: 'error', detail: 'No results' },
+          ],
         });
         return;
       }
-      const twinResult = generateTwinForLock(lock);
-      twinState.setLayer(twinResult.layer);
 
-      set({
-        regionLock: lock,
-        hyperxTwin: twinResult.layer,
-        twinError: twinResult.error,
-        activeTwinObjectId: null,
-        loading: false,
-        error: null,
-        pipeline: [
-          {
-            id: 'geocoder',
-            label: 'GEOCODER',
-            status: 'ok',
-            detail: lock.region.displayName,
-          },
-          {
-            id: 'elevation',
-            label: 'HYPERX TWIN',
-            status: twinResult.layer ? 'ok' : 'stub',
-            detail: twinResult.layer
-              ? `${twinResult.layer.objects.length} mapped points`
-              : twinResult.error ?? 'Not generated',
-          },
-        ],
-      });
+      if (shouldAutoLock(candidates)) {
+        get().lockResolvedLocation(candidates[0]!);
+        return;
+      }
+
+      const needsPick =
+        candidates.length > 1 || candidates[0]!.confidence === 'low';
+
+      if (needsPick) {
+        set({
+          loading: false,
+          locationCandidates: candidates,
+          selectedCandidateIndex: 0,
+          locationStatus: 'awaiting_selection',
+          resolvedLocation: candidates[0] ?? null,
+          pipeline: [
+            {
+              id: 'geocoder',
+              label: 'GEOCODER',
+              status: 'ok',
+              detail: `${candidates.length} matches — select one`,
+            },
+          ],
+        });
+        return;
+      }
+
+      get().lockResolvedLocation(candidates[0]!);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Region lock failed';
       set({
         loading: false,
         error: message,
+        locationStatus: 'unresolved',
         pipeline: [{ id: 'geocoder', label: 'GEOCODER', status: 'error', detail: message }],
       });
     }

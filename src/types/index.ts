@@ -30,6 +30,31 @@ export interface GeocodeResult {
   bboxSource: 'nominatim' | 'fallback';
 }
 
+export type LocationConfidence = 'high' | 'med' | 'low';
+
+export type LocationSource = 'nominatim' | 'fallback' | 'coordinates' | 'current_view';
+
+export type LocationType =
+  | 'city'
+  | 'district'
+  | 'region'
+  | 'landmark'
+  | 'coordinates'
+  | 'unknown';
+
+export interface ResolvedLocation {
+  name: string;
+  displayName: string;
+  lat: number;
+  lng: number;
+  bounds: RegionBounds;
+  confidence: LocationConfidence;
+  source: LocationSource;
+  type: LocationType;
+}
+
+export type LocationResolveStatus = 'idle' | 'resolved' | 'awaiting_selection' | 'unresolved';
+
 export interface ParsedQuery {
   raw: string;
   regionName: string;

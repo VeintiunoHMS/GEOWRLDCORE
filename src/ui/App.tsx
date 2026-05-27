@@ -51,7 +51,8 @@ function PipelineStatus() {
 export default function App() {
   const scene = useHyperStore((s) => s.scene);
   const regionLock = useHyperStore((s) => s.regionLock);
-  const activeTwinObjectId = useHyperStore((s) => s.activeTwinObjectId);
+  const meshEnabled = useHyperStore((s) => s.meshEnabled);
+  const setMeshEnabled = useHyperStore((s) => s.setMeshEnabled);
 
   return (
     <div className="flex h-full flex-col">
@@ -73,7 +74,22 @@ export default function App() {
         <aside className="pointer-events-none absolute left-4 top-4 z-10 flex flex-col gap-3">
           {regionLock && (
             <div className="pointer-events-auto w-52">
-              <InfoLayerPanel lock={regionLock} activeTwinObjectId={activeTwinObjectId} />
+              <InfoLayerPanel
+                lock={regionLock}
+                meshEnabled={meshEnabled}
+                onMeshToggle={setMeshEnabled}
+              />
+            </div>
+          )}
+          {!regionLock && (
+            <div className="pointer-events-auto w-52 rounded border border-hyper-border/80 bg-hyper-panel/95 px-4 py-3 backdrop-blur-md">
+              <button
+                type="button"
+                onClick={() => setMeshEnabled(!meshEnabled)}
+                className="w-full text-left font-mono text-[10px] uppercase tracking-wider text-hyper-cyan"
+              >
+                POLYTOPE MESH: {meshEnabled ? 'ACTIVE' : 'OFF'}
+              </button>
             </div>
           )}
           <div className="pointer-events-auto w-52">

@@ -27,7 +27,11 @@ export class RegionLockEngine {
   async searchAndLock(query: string): Promise<ActiveRegionLock | null> {
     const region = await resolveRegionFromOSINT(query);
     if (!region) return null;
+    return this.lockFromDefinition(region);
+  }
 
+  /** Activate lock from a resolved region definition (no geocode). */
+  lockFromDefinition(region: RegionLockDefinition): ActiveRegionLock {
     this.active = {
       region,
       lockedAt: new Date().toISOString(),

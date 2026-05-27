@@ -1,16 +1,15 @@
 import { buildInfoDisplay } from './buildInfoDisplay';
-import { twinState } from '@/engines/hyperxTwinGenerator';
 import type { ActiveRegionLock } from '@/engines/regionLock/types';
 
 interface Props {
   lock: ActiveRegionLock;
-  activeTwinObjectId?: string | null;
+  meshEnabled?: boolean;
+  onMeshToggle?: (enabled: boolean) => void;
 }
 
 /** Left-side info overlay — location identity + LOCKED status (Engine 01). */
-export function InfoLayerPanel({ lock, activeTwinObjectId }: Props) {
+export function InfoLayerPanel({ lock, meshEnabled, onMeshToggle }: Props) {
   const d = buildInfoDisplay(lock);
-  const activeTwin = twinState.getActiveObject() ?? twinState.getLayer()?.objects.find((o) => o.id === activeTwinObjectId);
 
   return (
     <div className="w-56 rounded border border-hyper-border/80 bg-hyper-panel/95 px-4 py-3 backdrop-blur-md shadow-glow-sm">
@@ -19,7 +18,17 @@ export function InfoLayerPanel({ lock, activeTwinObjectId }: Props) {
 
       <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-hyper-cyan/80">Status</p>
       <p className="font-mono text-lg font-bold tracking-wide text-hyper-phosphor">{d.status}</p>
-      <p className="mt-0.5 font-mono text-[11px] font-semibold text-hyper-cyan">REGION TWIN ACTIVE</p>
+      <p className="mt-0.5 font-mono text-[11px] font-semibold text-hyper-cyan">REGION LOCKED</p>
+
+      {onMeshToggle && (
+        <button
+          type="button"
+          onClick={() => onMeshToggle(!meshEnabled)}
+          className="mt-3 w-full rounded border border-hyper-border/50 bg-hyper-bg/60 px-2 py-1.5 text-left font-mono text-[10px] uppercase tracking-wider text-hyper-cyan transition hover:border-hyper-cyan/40"
+        >
+          POLYTOPE MESH: {meshEnabled ? 'ACTIVE' : 'OFF'}
+        </button>
+      )}
 
       <div className="mt-4 border-t border-hyper-border/40 pt-3">
         <p className="font-mono text-[10px] uppercase tracking-widest text-white/50">Current location</p>
@@ -44,12 +53,6 @@ export function InfoLayerPanel({ lock, activeTwinObjectId }: Props) {
           <span className="text-white/35">Locked · </span>
           {d.lockedAtLabel}
         </p>
-        {activeTwin && (
-          <p className="mt-2 border-t border-hyper-border/30 pt-2 text-hyper-cyan">
-            <span className="text-white/35">Twin point · </span>
-            {activeTwin.label} ({activeTwin.type})
-          </p>
-        )}
       </div>
     </div>
   );

@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CesiumBridge } from '@/render/CesiumBridge';
 import { infoLayerEngine } from '@/engines/infoLayer';
-import { twinRenderer } from '@/engines/hyperxTwinGenerator';
 import { regionLockEngine } from '@/engines/regionLock';
+import { usePolytopeMesh } from '@/visualization/usePolytopeMesh';
 import { getHyperEngine, useHyperStore } from '@/store/hyperStore';
+import type { Viewer } from 'cesium';
 
 const bridge = new CesiumBridge();
 
@@ -15,13 +16,13 @@ export function TwinViewport() {
   const containerRef = useRef<HTMLDivElement>(null);
   const scene = useHyperStore((s) => s.scene);
   const regionLock = useHyperStore((s) => s.regionLock);
-  const hyperxTwin = useHyperStore((s) => s.hyperxTwin);
-  const activeTwinObjectId = useHyperStore((s) => s.activeTwinObjectId);
-  const setActiveTwinObject = useHyperStore((s) => s.setActiveTwinObject);
+  const meshEnabled = useHyperStore((s) => s.meshEnabled);
   const lodLevel = useHyperStore((s) => s.lodLevel);
   const setLod = useHyperStore((s) => s.setLod);
   const temporalIndex = useHyperStore((s) => s.temporalIndex);
-  const clickCleanupRef = useRef<(() => void) | null>(null);
+  const [viewer, setViewer] = useState<Viewer | null>(null);
+
+  usePolytopeMesh(viewer, meshEnabled);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -31,11 +32,10 @@ export function TwinViewport() {
     let ro: ResizeObserver | undefined;
     let cancelled = false;
 
-    void bridge.init(el).then((viewer) => {
+    void bridge.init(el).then((v) => {
       if (cancelled) return;
-      clickCleanupRef.current = twinRenderer.setupClickHandler(viewer, (id) => {
-        setActiveTwinObject(id);
-      });
+      setViewer(v);
+
       removeCam = bridge.trackCamera((alt, lat, lon) => {
         const decision = getHyperEngine().updateLOD({
           altitudeM: alt,
@@ -57,12 +57,11 @@ export function TwinViewport() {
 
     return () => {
       cancelled = true;
-      clickCleanupRef.current?.();
-      clickCleanupRef.current = null;
       removeCam?.();
       ro?.disconnect();
+      setViewer(null);
     };
-  }, [setLod, setActiveTwinObject]);
+  }, [setLod]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -70,22 +69,14 @@ export function TwinViewport() {
 
     if (!regionLock) {
       infoLayerEngine.clearFromGlobe(bridge);
-      void bridge.init(el).then((viewer) => {
-        twinRenderer.clear(viewer);
-      });
       return;
     }
 
-    void bridge.init(el).then((viewer) => {
+    void bridge.init(el).then(() => {
       regionLockEngine.applyToGlobe(bridge);
       infoLayerEngine.applyToGlobe(bridge, regionLock);
-      if (hyperxTwin) {
-        twinRenderer.render(viewer, hyperxTwin, activeTwinObjectId);
-      } else {
-        twinRenderer.clear(viewer);
-      }
     });
-  }, [regionLock, hyperxTwin, activeTwinObjectId]);
+  }, [regionLock]);
 
   useEffect(() => {
     if (!scene) return;
